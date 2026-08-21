@@ -10,6 +10,7 @@ import {
 } from '@ohos/flutter_ohos'
 import { updateManager } from '@kit.StoreKit';
 import { common } from '@kit.AbilityKit';
+import { BusinessError } from '@ohos.base';
 
 const MESSAGE_CHANNEL = "com.fluttercandies/update_manager_ohos";
 
@@ -51,14 +52,45 @@ export default class UpdateManagerOhosPlugin implements FlutterPlugin, MethodCal
   }
 
   async checkUpdate(result: MethodResult) {
-    const checkResult = await updateManager.checkAppUpdate(this.context);
-    const hasUpdate = checkResult.updateAvailable == updateManager.UpdateAvailableCode.LATER_VERSION_EXIST;
-    result.success(hasUpdate);
+    const context = this.requireContext(result);
+    if (context == null) {
+      return;
+    }
+    try {
+      const checkResult = await updateManager.checkAppUpdate(context);
+      const hasUpdate = checkResult.updateAvailable == updateManager.UpdateAvailableCode.LATER_VERSION_EXIST;
+      result.success(hasUpdate);
+    } catch (e) {
+      this.completeError(result, "CHECK_UPDATE_FAILED", e);
+    }
   }
 
   async showUpdateDialog(result: MethodResult) {
-    const showResult = await updateManager.showUpdateDialog(this.context);
-    const didShow = showResult == updateManager.ShowUpdateResultCode.SHOW_DIALOG_SUCCESS;
-    result.success(didShow);
+    const context = this.requireContext(result);
+    if (context == null) {
+      return;
+    }
+    try {
+      const showResult = await updateManager.showUpdateDialog(context);
+      const didShow = showResult == updateManager.ShowUpdateResultCode.SHOW_DIALOG_SUCCESS;
+      result.success(didShow);
+    } catch (e) {
+      this.completeError(result, "SHOW_UPDATE_DIALOG_FAILED", e);
+    }
+  }
+
+  private requireContext(result: MethodResult): common.UIAbilityContext | null {
+    if (this.context == null) {
+      result.error("NO_ABILITY_CONTEXT", "UIAbilityContext is unavailable", null);
+      return null;
+    }
+    return this.context;
+  }
+
+  private completeError(result: MethodResult, fallbackCode: string, e: Object): void {
+    const err = e as BusinessError;
+    const code = (err != null && err.code != null) ? `${err.code}` : fallbackCode;
+    const message = (err != null && err.message != null) ? `${err.message}` : `${e}`;
+    result.error(code, message, null);
   }
 }
